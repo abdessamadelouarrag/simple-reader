@@ -2,29 +2,10 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Boston English Center</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        brand: '#4f46e5',
-                        'brand-glow': '#818cf8',
-                        surface: '#ffffff',
-                    },
-                    fontFamily: {
-                        sans: ['Plus Jakarta Sans', 'sans-serif'],
-                    },
-                    screens: {
-                        'xs': '480px',
-                    },
-                }
-            }
-        }
-    </script>
+    <link rel="stylesheet" href="assets/reader.css">
+    <link rel="stylesheet" href="assets/reader-fonts.css">
     <script>
         const THEME_STORAGE_KEY = 'editor-theme-preference';
         const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -60,6 +41,9 @@
             const isDark = theme === 'dark';
             document.documentElement.classList.toggle('dark', isDark);
             updateThemeToggleButton(theme);
+            document.querySelectorAll('.slide iframe').forEach(iframe => {
+                try { iframe.contentWindow?.setTheme?.(theme); } catch { /* A frame may still be loading. */ }
+            });
         }
 
         function resolveInitialTheme() {
@@ -126,6 +110,8 @@
         }
         body{
             overflow: hidden;
+            color: var(--text-primary);
+            background: var(--bg-body);
         }
 
         /* --- COMPONENT STYLES --- */
@@ -171,6 +157,7 @@
         }
 
         .zoom-container {
+            transform-origin: top left;
             transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             width: 100%;
             height: 100%;
@@ -503,6 +490,17 @@
             transform: translateX(-50%) translateY(0);
         }
 
+        .cue-tooltip[data-open="true"], .group:focus-within .cue-tooltip {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(-50%) translateY(0);
+        }
+        button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+        .btn-action:disabled { opacity: .4; cursor: default; }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+        }
+
         /* --- MOBILE SIDEBAR TRANSITION --- */
         #mobile-sidebar-overlay {
             transition: opacity 0.3s ease;
@@ -512,8 +510,6 @@
             transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
-        .translate-x-full { transform: translateX(100%); }
-        .translate-x-0 { transform: translateX(0); }
     </style>
 </head>
 <body class="flex flex-col h-[100dvh]">
@@ -534,7 +530,7 @@
     <!-- Section 2: Teacher Cue (Center) -->
     <div class="flex-none hidden xs:flex items-center justify-center ">
         <div class="group relative">
-            <button id="cue-toggle-btn" class="cue-btn !px-3 !py-1.5 md:!px-5 md:!py-2">
+            <button id="cue-toggle-btn" aria-expanded="false" aria-controls="cue-tooltip" class="cue-btn !px-3 !py-1.5 md:!px-5 md:!py-2">
                 <span class="text-[10px] md:text-[14px]">Teacher Cue</span>
                 <div class="cue-icon-wrap !w-4 !h-4 md:!w-6 md:!h-6">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 md:w-4 md:h-4" viewBox="0 0 16 16">
@@ -568,14 +564,14 @@
             </svg>
         </button>
         <!-- Fullscreen Button -->
-        <button onclick="toggleFullscreen()" class="hidden sm:block p-2 rounded-xl border border-[var(--border-ui)] hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors text-slate-600 dark:text-slate-300">
+        <button onclick="toggleFullscreen()" aria-label="Toggle fullscreen" class="hidden sm:block p-2 rounded-xl border border-[var(--border-ui)] hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors text-slate-600 dark:text-slate-300">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
             </svg>
         </button>
 
         <!-- Burger Menu Button (Right on mobile) -->
-        <button id="mobile-menu-btn" class="lg:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-brand dark:text-brand-glow">
+        <button id="mobile-menu-btn" aria-label="Open slide navigation" aria-controls="sidebar-drawer" aria-expanded="false" class="lg:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-brand dark:text-brand-glow">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 6h16M4 12h16M4 18h16" />
             </svg>
@@ -607,7 +603,7 @@
 
     <!-- Right Side Navigation Sidebar -->
     <!-- Fixed on mobile, static on desktop -->
-    <aside id="sidebar-drawer"
+    <aside id="sidebar-drawer" aria-label="Slide navigation"
            class="fixed lg:static inset-y-0 right-0 z-[70] w-[85%] max-w-[320px] bg-[var(--bg-card)] border-l border-[var(--border-ui)] flex flex-col translate-x-full lg:translate-x-0 shadow-2xl lg:shadow-none h-full">
 
         <div class="flex items-center justify-between p-5 border-b border-[var(--border-ui)]">
@@ -618,7 +614,7 @@
                 <p class="text-sm md:text-md font-bold text-[var(--text-primary)]">Slide Navigation</p>
             </div>
             <!-- Mobile Close Button -->
-            <button id="close-sidebar-btn"
+            <button id="close-sidebar-btn" aria-label="Close slide navigation"
                     class="lg:hidden p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-[var(--text-secondary)]">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -638,7 +634,7 @@
 <!-- Bottom Control Bar -->
 <footer class="h-[70px] glass-panel flex items-center justify-between px-3 md:px-8 z-50 border-t shrink-0">
     <div class="flex items-center gap-2 md:gap-4 flex-1">
-        <button onclick="prevSlide()"
+        <button onclick="prevSlide()" id="prev-slide-btn" aria-label="Previous slide"
                 class="btn-action bg-[var(--bg-card)] border border-[var(--border-ui)] text-[var(--text-primary)] hover:border-brand hover:text-brand shadow-sm !px-3 md:!px-5">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
@@ -650,14 +646,14 @@
 
         <div
             class="flex items-center gap-1.5 md:gap-2 bg-[var(--bg-body)] px-2 py-1 md:px-3 md:py-1.5 rounded-xl border border-[var(--border-ui)]">
-            <button onclick="changeZoom(-0.1)"
+            <button onclick="changeZoom(-0.1)" aria-label="Zoom out"
                     class="p-1 text-[var(--text-secondary)] hover:text-brand transition-colors"><svg class="w-4 h-4"
                                                                                                      fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M20 12H4" />
                 </svg></button>
             <span id="zoom-level"
                   class="text-[9px] md:text-[10px] font-black min-w-[2.2rem] md:min-w-[2.5rem] text-center uppercase text-[var(--text-primary)]">100%</span>
-            <button onclick="changeZoom(0.1)"
+            <button onclick="changeZoom(0.1)" aria-label="Zoom in"
                     class="p-1 text-[var(--text-secondary)] hover:text-brand transition-colors"><svg class="w-4 h-4"
                                                                                                      fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
@@ -666,10 +662,10 @@
     </div>
 
     <div class="flex items-center justify-end gap-2 md:gap-4 flex-1">
-            <span id="slide-index-footer"
+            <span id="slide-index-footer" aria-live="polite" aria-atomic="true"
                   class="text-[9px] md:text-[11px] font-black tracking-[0.1em] text-[var(--text-secondary)] bg-[var(--bg-body)] px-2.5 md:px-4 py-2 rounded-xl border border-[var(--border-ui)]">01
                 / 03</span>
-        <button onclick="nextSlide()"
+        <button onclick="nextSlide()" id="next-slide-btn" aria-label="Next slide"
                 class="btn-action bg-brand text-white shadow-lg shadow-brand/20 hover:bg-brand-glow !px-3 md:!px-5">
             <span class="text-[10px] md:text-[11px] uppercase tracking-[0.1em] hidden sm:inline">Next Slide</span>
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -678,24 +674,8 @@
         </button>
     </div>
 </footer>
-<script>
-    const slideData = [
-        {
-            title: "Meet and Greet",
-            src: "chapter-0/slide-1.html",
-            cue: []
-        },
-        {
-            title: "Introducing yourself",
-            src: "chapter-0/slide-2.html",
-            cue: []
-        },
-        {
-            title: "Let's get to know you",
-            src: "chapter-0/slide-3.html",
-            cue: []
-        }
-    ];
+<script type="module">
+    import { slides as slideData } from './assets/lesson-data.js';
     const PRELOAD_AHEAD_COUNT = 2;
     const state = {
         currentSlide: 0,
@@ -712,42 +692,90 @@
     const closeSidebarBtn = document.getElementById('close-sidebar-btn');
     const sidebarDrawer = document.getElementById('sidebar-drawer');
     const sidebarOverlay = document.getElementById('mobile-sidebar-overlay');
+    const desktopSidebar = window.matchMedia('(min-width: 1024px)');
 
     function toggleSidebar(show) {
+        const wasOpen = mobileMenuBtn.getAttribute('aria-expanded') === 'true';
+        mobileMenuBtn.setAttribute('aria-expanded', String(show));
+        sidebarDrawer.inert = !desktopSidebar.matches && !show;
+        if (show && !desktopSidebar.matches) {
+            sidebarDrawer.setAttribute('role', 'dialog');
+            sidebarDrawer.setAttribute('aria-modal', 'true');
+        } else {
+            sidebarDrawer.removeAttribute('role');
+            sidebarDrawer.removeAttribute('aria-modal');
+        }
         if (show) {
             sidebarDrawer.classList.remove('translate-x-full');
             sidebarDrawer.classList.add('translate-x-0');
             sidebarOverlay.classList.remove('opacity-0', 'pointer-events-none');
+            closeSidebarBtn.focus();
         } else {
             sidebarDrawer.classList.add('translate-x-full');
             sidebarDrawer.classList.remove('translate-x-0');
             sidebarOverlay.classList.add('opacity-0', 'pointer-events-none');
+            if (wasOpen && !desktopSidebar.matches) mobileMenuBtn.focus();
         }
     }
+    toggleSidebar(false);
+    desktopSidebar.addEventListener('change', () => toggleSidebar(false));
+    sidebarDrawer.addEventListener('keydown', event => {
+        if (event.key !== 'Tab' || desktopSidebar.matches || sidebarDrawer.inert) return;
+        const buttons = [...sidebarDrawer.querySelectorAll('button')];
+        const first = buttons[0], last = buttons[buttons.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    });
 
     mobileMenuBtn.addEventListener('click', () => toggleSidebar(true));
     closeSidebarBtn.addEventListener('click', () => toggleSidebar(false));
     sidebarOverlay.addEventListener('click', () => toggleSidebar(false));
 
     window.addEventListener('message', (event) => {
+        const activeFrame = state.slides[state.currentSlide]?.querySelector('iframe');
+        if (event.origin !== location.origin || event.source !== activeFrame?.contentWindow) return;
         const data = event.data;
         if (!data || typeof data !== 'object' || data.type !== 'BEC_NAV') return;
         if (data.action === 'next') nextSlide();
         if (data.action === 'prev') prevSlide();
+        if (data.action === 'first') goToSlide(0);
     });
 
-    // --- TEACHER CUE HOVER ONLY ---
-    // Tooltip visibility is controlled via CSS (.group:hover .cue-tooltip)
+    const cueButton = document.getElementById('cue-toggle-btn');
+    const cueTooltip = document.getElementById('cue-tooltip');
+    cueButton.addEventListener('click', () => {
+        const open = cueTooltip.dataset.open !== 'true';
+        cueTooltip.dataset.open = String(open);
+        cueButton.setAttribute('aria-expanded', String(open));
+    });
+    document.addEventListener('click', event => {
+        if (!event.target.closest('.group.relative')) {
+            cueTooltip.dataset.open = 'false';
+            cueButton.setAttribute('aria-expanded', 'false');
+        }
+    });
 
     // --- SLIDE LOGIC ---
     function init() {
+        updateThemeToggleButton(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+        const requestedSlide = Number(location.hash.match(/^#slide-(\d+)$/)?.[1]);
+        if (requestedSlide >= 1 && requestedSlide <= slideData.length) state.currentSlide = requestedSlide - 1;
         createSlides();
         createSidebar();
         updateSlides();
 
         window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') { toggleSidebar(false); cueTooltip.dataset.open = 'false'; cueButton.setAttribute('aria-expanded', 'false'); return; }
+            if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest('input, textarea, select, button, a, summary, [contenteditable="true"]')) return;
+            if (['ArrowRight', 'ArrowLeft', ' ', 'Home', 'End'].includes(e.key)) e.preventDefault();
             if (e.key === 'ArrowRight' || e.key === ' ') nextSlide();
             if (e.key === 'ArrowLeft') prevSlide();
+            if (e.key === 'Home') goToSlide(0);
+            if (e.key === 'End') goToSlide(slideData.length - 1);
+        });
+        window.addEventListener('hashchange', () => {
+            const page = Number(location.hash.match(/^#slide-(\d+)$/)?.[1]);
+            if (page >= 1 && page <= slideData.length && page - 1 !== state.currentSlide) goToSlide(page - 1);
         });
     }
 
@@ -759,6 +787,7 @@
             const clone = template.content.cloneNode(true);
             const slide = clone.querySelector('.slide');
             const iframe = slide.querySelector('iframe');
+            iframe.title = `Slide ${i + 1}: ${data.title}`;
             // iframe.src = data.src; we will load it using ajax
 
             // Sync theme when iframe loads
@@ -799,8 +828,10 @@
     function createSidebar() {
         const sidebarList = document.getElementById('sidebar-list');
         slideData.forEach((data, i) => {
-            const item = document.createElement('div');
-            item.className = `sidebar-thumb flex items-center gap-4 p-3 rounded-2xl group border border-transparent active:scale-95 transition-all`;
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.setAttribute('aria-label', `Slide ${i + 1}: ${data.title}`);
+            item.className = `sidebar-thumb w-full text-left flex items-center gap-4 p-3 rounded-2xl group border border-transparent active:scale-95 transition-all`;
             item.onclick = () => goToSlide(i);
             // dark:bg-slate-800
             item.innerHTML = `
@@ -829,6 +860,8 @@
     }
     function updateSlides() {
         state.slides.forEach((s, i) => {
+            s.inert = i !== state.currentSlide;
+            s.setAttribute('aria-hidden', String(i !== state.currentSlide));
             // 1. Handle CSS Transitions
             s.classList.toggle('active', i === state.currentSlide);
             s.classList.toggle('prev', i < state.currentSlide);
@@ -840,10 +873,22 @@
         preloadUpcomingSlides(state.currentSlide);
 
         const thumbs = document.querySelectorAll('.sidebar-thumb');
-        thumbs.forEach((t, i) => t.classList.toggle('active', i === state.currentSlide));
+        thumbs.forEach((t, i) => {
+            t.classList.toggle('active', i === state.currentSlide);
+            if (i === state.currentSlide) t.setAttribute('aria-current', 'page');
+            else t.removeAttribute('aria-current');
+        });
 
         const activeThumb = thumbs[state.currentSlide];
-        if (activeThumb) activeThumb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        if (activeThumb) {
+            // Scroll only the list; scrollIntoView also scrolls the reader's ancestors.
+            const list = document.getElementById('sidebar-list');
+            const top = activeThumb.offsetTop - list.offsetTop;
+            if (top < list.scrollTop) list.scrollTo({ top, behavior: 'smooth' });
+            else if (top + activeThumb.offsetHeight > list.scrollTop + list.clientHeight) {
+                list.scrollTo({ top: top + activeThumb.offsetHeight - list.clientHeight, behavior: 'smooth' });
+            }
+        }
 
         // Trigger reset/replay for slides that support it
         const activeSlide = state.slides[state.currentSlide];
@@ -873,6 +918,9 @@
         });
 
         document.getElementById('slide-index-footer').textContent = `${String(state.currentSlide + 1).padStart(2, '0')} / ${String(state.slides.length).padStart(2, '0')}`;
+        document.getElementById('prev-slide-btn').disabled = state.currentSlide === 0;
+        document.getElementById('next-slide-btn').disabled = state.currentSlide === state.slides.length - 1;
+        history.replaceState(null, '', `#slide-${state.currentSlide + 1}`);
         updateHeaderInfo();
     }
 
@@ -907,22 +955,28 @@
         }
     }
     function goToSlide(index) {
+        if (!Number.isInteger(index) || index < 0 || index >= state.slides.length) return;
         stopAllIframeAudio();
         state.currentSlide = index;
         updateSlides();
+        toggleSidebar(false);
     }
 
     function changeZoom(delta) {
         state.zoom = Math.min(Math.max(0.5, state.zoom + delta), 2.0);
         document.getElementById('zoom-wrapper').style.transform = `scale(${state.zoom})`;
+        document.querySelector('.slide-container').style.overflow = state.zoom > 1 ? 'auto' : '';
         document.getElementById('zoom-level').textContent = `${Math.round(state.zoom * 100)}%`;
     }
 
-    function toggleFullscreen() {
-        if (!document.fullscreenElement) document.documentElement.requestFullscreen();
-        else if (document.exitFullscreen) document.exitFullscreen();
+    async function toggleFullscreen() {
+        try {
+            if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.();
+            else await document.exitFullscreen?.();
+        } catch { /* Fullscreen can be unavailable in an embedded browser. */ }
     }
 
+    Object.assign(window, { nextSlide, prevSlide, goToSlide, changeZoom, toggleFullscreen });
     document.addEventListener('DOMContentLoaded', init);
 </script>
 </body>
